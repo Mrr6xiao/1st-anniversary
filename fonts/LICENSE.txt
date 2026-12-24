@@ -1,0 +1,4 @@
+LXGW WenKai (霞鹜文楷) by LXGW, licensed under the SIL Open Font License 1.1.
+https://github.com/lxgw/LxgwWenKai
+These files are subsets containing only the characters used on this site.
+Ma Shan Zheng by Ma ShanZheng, SIL Open Font License 1.1 (Google Fonts). Subset to the letter characters.
