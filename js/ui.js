@@ -40,11 +40,13 @@ export function init(a) {
   </div>
   <div id="hud" class="off">
     <div id="note" class="paper">
-      <div class="nhead"><span class="no"></span><span class="date"></span><button class="note-toggle" aria-label="展开或收起便签">▾</button></div>
-      <div class="place"></div>
+      <div class="nhead"><span class="no"></span><span class="date"></span><button class="note-toggle" type="button" aria-label="展开或收起便签">收起 ▾</button></div>
+      <div class="place-row">
+        <div class="place"></div>
+        <button class="photo-btn" type="button">✦ 看回忆照片</button>
+      </div>
       <div class="notes"></div>
       <div class="after"></div>
-      <button class="photo-btn">✦ 看回忆照片</button>
     </div>
     <div id="chapter"></div>
     <div id="champion"><div class="ctitle"></div><div class="csub"></div></div>
@@ -99,11 +101,15 @@ export function init(a) {
     d.onclick = () => api.go(i);
     dots.appendChild(d);
   }
-  $('#note .photo-btn').onclick = () => openPhoto(curI);
-  $('#note .note-toggle').onclick = () => {
+  $('#note .photo-btn').onclick = (e) => { e.stopPropagation(); openPhoto(curI); };
+  const toggleNote = () => {
+    if (innerWidth > innerHeight) return;
     const n = $('#note'), min = n.classList.toggle('min');
-    n.querySelector('.note-toggle').textContent = min ? '▴' : '▾';
+    n.querySelector('.note-toggle').textContent = min ? '展开 ▴' : '收起 ▾';
   };
+  $('#note .note-toggle').onclick = (e) => { e.stopPropagation(); toggleNote(); };
+  $('#note .nhead').onclick = toggleNote;
+  $('#note .place').onclick = toggleNote;
   // touch swipe left/right on note or nav bar to turn pages cleanly on iPhone
   for (const area of [$('#note'), $('#nav')]) {
     let sx = 0, sy = 0;
@@ -157,7 +163,7 @@ export function showStation(i) {
   setHud(true);
   const d = STATIONS[i], n = $('#note');
   n.classList.remove('in', 'min'); void n.offsetWidth;
-  n.querySelector('.note-toggle').textContent = '▾';
+  n.querySelector('.note-toggle').textContent = '收起 ▾';
   n.querySelector('.no').textContent = CHAPTERS[d.ch].split(' · ')[0];
   $('.page-index').textContent = `${pad(i + 1)} / ${api.N}`;
   n.querySelector('.date').textContent = d.date;

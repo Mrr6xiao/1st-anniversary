@@ -529,7 +529,7 @@ async function build() {
     g.fillStyle = 'rgba(176, 52, 46, 0.68)';
     g.beginPath(); g.moveTo(cpx, cpz - cr * 1.25); g.lineTo(cpx + cr * 0.28, cpz); g.lineTo(cpx - cr * 0.28, cpz); g.closePath(); g.fill();
     g.restore();
-  }, { ppu: 11 });
+  }, { ppu: smallDevice ? 6 : 11 });
 
   // ---- life & particle effects ---------------------------------------------------------------------------------------
   const L = (seed) => createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed, box: { w: 16, d: 14, h: 6 } });
@@ -577,6 +577,7 @@ async function build() {
   // ---- the camera: pulled higher & farther for full backdrop visibility + full-world panoramic bird's-eye -----------
   const T = (i) => { const [cx, cz] = centre(i); return new THREE.Vector3(cx, 3.0, cz - 5.2); };
   const WORLD_MID = new THREE.Vector3((PER - 1) * SP / 2, 0, -1.5 * ROWZ - 6);
+  let noteLiftCur = 0, lastViewKey = '';
   cam = {
     from: T(0), to: T(0), cur: T(0), t0: 0, dur: 0.01, i0: 0, i1: 0,
     yaw: 0, pitch: 0, high: 0, highTo: 0, highCrane: null,
@@ -643,6 +644,18 @@ async function build() {
       c.target.z + Math.cos(yaw) * Math.cos(pitch) * dist,
     );
     c.camera.lookAt(c.target);
+    // On portrait mobile (aspect < 1), smoothly lift the 3D scene into the upper half above the bottom story card!
+    const noteEl = document.getElementById('note');
+    const noteMin = !!noteEl?.classList.contains('min');
+    const wantLift = aspect < 1 ? (noteMin ? 0.035 : 0.148) * (1 - he) * (1 - ie) : 0;
+    noteLiftCur += (wantLift - noteLiftCur) * (1 - Math.exp(-dt * 7.5));
+    const shiftPx = aspect < 1 ? Math.round(c.frame.h * noteLiftCur) : 0;
+    const viewKey = `${c.frame.w}x${c.frame.h}:${shiftPx}`;
+    if (viewKey !== lastViewKey) {
+      lastViewKey = viewKey;
+      if (shiftPx > 0) c.camera.setViewOffset(c.frame.w, c.frame.h, 0, shiftPx, c.frame.w, c.frame.h);
+      else c.camera.clearViewOffset();
+    }
     const fz = st[cur]?.focusZ ?? 2.2;
     c.setFocus(c.target.x, 2, c.target.z + fz * (1 - he));
 
@@ -1650,8 +1663,10 @@ function runFinale(done) {
       }
       while (lit < N && (prog >= lit || SI[lit] <= s + 0.5)) {
         const [cx, cz] = centre(lit);
-        raiseStation(lit);
-        st[lit].hinges.forEach((h) => h.group.traverse((o) => o.userData.setGlow?.(1.35)));
+        if (!smallDevice) {
+          raiseStation(lit);
+          st[lit].hinges.forEach((h) => h.group.traverse((o) => o.userData.setGlow?.(1.35)));
+        }
         stationBeacons[lit].target = 1;
         stationBeacons[lit].ringT = 0;
         atlasFlags?.ignite(lit);
@@ -1707,7 +1722,8 @@ function openAerialMap() {
   UI.climaxTitle(false);
   UI.aerialBar(true, cur);
   heartClimax?.reset();
-  overview(true, 1.35, true);
+  // On touch/mobile devices (iOS Safari), avoid force-uploading all 522 cutout textures into GPU VRAM simultaneously (prevents iOS Jetsam tab reload!)
+  overview(true, 1.35, !smallDevice);
   trail.reveal(SI[N - 1]);
   footprintTrail.reveal(SI[N - 1]);
   goldTrail.reset();

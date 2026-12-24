@@ -153,25 +153,28 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #hud > * { pointer-events: auto; }
 
 #note { position: absolute; left: clamp(14px, 2.4vw, 38px); top: clamp(14px, 3vh, 36px); width: min(370px, 31vw); padding: 18px 22px 16px;
+  display: flex; flex-direction: column;
   transform: rotate(-1deg); transform-origin: 0 0; perspective-origin: top;
   border-top: 3px solid rgba(169, 50, 46, 0.72); transition: transform 0.35s ease, max-height 0.35s ease; }
 #note::after { content: ""; position: absolute; top: -6px; left: 50%; width: 42px; height: 12px; transform: translateX(-50%) rotate(-1.5deg);
   background: rgba(236, 219, 184, 0.72); border: 1px solid rgba(130, 96, 62, 0.22); box-shadow: 0 1px 3px rgba(60, 36, 20, 0.14); pointer-events: none; }
 #note.in { animation: unfold 0.72s cubic-bezier(.28, 1.45, .48, 1) both; }
 @keyframes unfold { from { opacity: 0.3; transform: rotate(-1deg) rotateX(-78deg); } to { opacity: 1; transform: rotate(-1deg) rotateX(0); } }
-.nhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--latin); font-size: 12.5px; color: var(--red); letter-spacing: 0.08em; }
+.nhead { order: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--latin); font-size: 12.5px; color: var(--red); letter-spacing: 0.08em; }
 .nhead .no { font-family: var(--serif); font-weight: 600; background: var(--red-soft); padding: 1px 7px; border-radius: 2px; font-size: 11.5px; }
 .nhead .no:empty { display: none; }
 .nhead .date { margin-left: auto; opacity: 0.9; }
 .note-toggle { display: none; background: none; border: 0; color: var(--ink2); font-size: 13px; padding: 2px 6px; margin-left: 4px; }
-.place { font-size: 20.5px; font-weight: 600; margin: 6px 0 10px; letter-spacing: 0.06em;
+.place-row { display: contents; }
+.place { order: 2; font-size: 20.5px; font-weight: 600; margin: 6px 0 10px; letter-spacing: 0.06em;
   border-bottom: 1px dashed rgba(90, 60, 40, 0.32); padding-bottom: 8px; color: var(--ink); }
+.notes { order: 3; }
 .notes p, .after { font-size: 14.8px; line-height: 1.88; margin: 0 0 8px; color: var(--ink); text-align: justify; }
 .notes p.new { animation: fadein 1.1s both; }
-.after { display: none; color: var(--ink); font-style: normal; border-left: 2.5px solid rgba(108, 85, 69, 0.48); padding: 3px 0 3px 11px; background: rgba(108, 85, 69, 0.06); border-radius: 0 2px 2px 0; }
+.after { order: 4; display: none; color: var(--ink); font-style: normal; border-left: 2.5px solid rgba(108, 85, 69, 0.48); padding: 3px 0 3px 11px; background: rgba(108, 85, 69, 0.06); border-radius: 0 2px 2px 0; }
 .after.on { display: block; animation: fadein 1.4s both; }
 @keyframes fadein { from { opacity: 0; transform: translateY(5px); } }
-.photo-btn { margin-top: 6px; background: rgba(255, 250, 238, 0.55); border: 1px solid rgba(90, 60, 40, 0.45); border-radius: 2px;
+.photo-btn { order: 5; align-self: flex-start; margin-top: 6px; background: rgba(255, 250, 238, 0.55); border: 1px solid rgba(90, 60, 40, 0.45); border-radius: 2px;
   padding: 5px 13px; font-size: 13px; letter-spacing: 0.12em; color: var(--ink2); transition: background 0.2s, transform 0.15s, border-color 0.2s; }
 .photo-btn:hover { background: rgba(169, 50, 46, 0.1); border-color: var(--red); color: var(--red); transform: translateY(-1px); }
 
@@ -514,18 +517,29 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 
 
-  #note { left: 12px; right: 12px; width: auto; top: auto; bottom: calc(env(safe-area-inset-bottom) + 78px);
-    padding: 13px 16px 11px; transform: none; max-height: 33vh; overflow-y: auto; }
+  #note { left: 10px; right: 10px; width: auto; top: auto; bottom: calc(env(safe-area-inset-bottom) + 66px);
+    padding: 9px 14px 9px; transform: none; max-height: 27vh; overflow-y: auto; border-radius: 10px;
+    background: rgba(248, 241, 226, 0.88); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   #note::after { display: none; }
-  #note.in { animation: fadein 0.55s both; }
-  #note.min { max-height: 52px; overflow: hidden; padding-bottom: 10px; }
-  #note.min .notes, #note.min .after, #note.min .photo-btn { display: none !important; }
-  #note.min .place { margin: 2px 0 0; padding-bottom: 0; border-bottom: 0; font-size: 16px; }
-  .note-toggle { display: inline-block; }
-  .place { font-size: 17.5px; margin: 4px 0 6px; padding-bottom: 6px; }
-  .notes p, .after { font-size: 13.8px; line-height: 1.72; }
-  #nav { bottom: calc(env(safe-area-inset-bottom) + 16px); gap: 10px; }
-  #nav button { width: 46px; height: 46px; font-size: 26px; }
+  #note.in { animation: fadein 0.45s both; }
+  #note.min { max-height: 46px; overflow: hidden; padding: 8px 14px; }
+  #note.min .nhead { display: none; }
+  #note.min .notes, #note.min .after { display: none !important; }
+  #note.min .place-row { margin: 0; padding: 0; border-bottom: 0; }
+  .nhead { font-size: 11.5px; cursor: pointer; }
+  .nhead .no { font-size: 10.5px; padding: 1px 6px; }
+  .note-toggle { display: inline-flex; align-items: center; gap: 2px; font-size: 11.5px; color: var(--ink2);
+    background: rgba(90, 60, 40, 0.09); border-radius: 999px; padding: 2px 8px; margin-left: 6px; line-height: 1.3; }
+  .place-row { order: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin: 4px 0 6px; padding-bottom: 5px; border-bottom: 1px dashed rgba(90, 60, 40, 0.28); }
+  .place { font-size: 16.5px; margin: 0; padding: 0; border-bottom: 0; line-height: 1.28; flex: 1; min-width: 0; cursor: pointer; }
+  #note.min .place::after { content: "  ▴"; font-size: 11.5px; color: var(--ink2); font-weight: 400; }
+  .photo-btn { margin-top: 0; padding: 3px 10px; font-size: 11.5px; letter-spacing: 0.06em; border-radius: 999px;
+    background: rgba(255, 250, 238, 0.82); white-space: nowrap; flex-shrink: 0; }
+  .notes p, .after { font-size: 13.2px; line-height: 1.62; margin: 0 0 5px; }
+  .notes p:last-child { margin-bottom: 0; }
+  #nav { bottom: calc(env(safe-area-inset-bottom) + 12px); gap: 8px; }
+  #nav button { width: 42px; height: 42px; font-size: 24px; }
   .dots { gap: 3px; padding: 6px 8px; max-width: calc(100vw - 124px); overflow: hidden; }
   .dots i { width: 4.5px; height: 4.5px; }
   .dots i.ch { margin-left: 3px; }
