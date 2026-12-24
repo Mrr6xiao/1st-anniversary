@@ -629,11 +629,13 @@ async function build() {
       ? Math.max(560, 975 / Math.min(1.85, aspect))
       : Math.max(810, 440 / Math.max(0.42, aspect));
     const dist = normalDist + (overviewDist - normalDist) * he;
+    const staticMobileMap = smallDevice && mapMode;
     const overviewSway = (mapMode || cam.direct) ? 0 : he * Math.sin(t * 0.22) * (aspect < 1 ? 2.2 : 4.2);
     // Dramatic oblique aerial-atlas pitch (~50° desktop, ~66° portrait mobile) preserves vertical 3D buildings & station keyword flags!
     const pitch = (33 + cam.pitch * (1 - he) + he * (aspect < 1 ? 33 : 18) + ie * 4 + far * 8) * DEG;
-    const yaw = (cam.yaw * (1 - he) + swing + portraitRotate + overviewSway + (cam.direct ? 0 : Math.sin(t * 0.21) * 0.45 * (1 - he * 0.6))) * DEG;
-    UI.tiltShift(he > 0.35);
+    const idleBreath = (cam.direct || staticMobileMap) ? 0 : Math.sin(t * 0.21) * 0.45 * (1 - he * 0.6);
+    const yaw = (cam.yaw * (1 - he) + swing + portraitRotate + overviewSway + idleBreath) * DEG;
+    UI.tiltShift(he > 0.35 && !staticMobileMap);
     if (atlasFlags) atlasFlags.update(he, t, dt, heartClimax ? heartClimax.darkness() : 0);
 
     c.target.copy(cam.cur);
@@ -647,8 +649,9 @@ async function build() {
     // On portrait mobile (aspect < 1), smoothly lift the 3D scene into the upper half above the bottom story card!
     const noteEl = document.getElementById('note');
     const noteMin = !!noteEl?.classList.contains('min');
-    const wantLift = aspect < 1 ? (noteMin ? 0.035 : 0.148) * (1 - he) * (1 - ie) : 0;
+    const wantLift = (aspect < 1 && !staticMobileMap) ? (noteMin ? 0.035 : 0.148) * (1 - he) * (1 - ie) : 0;
     noteLiftCur += (wantLift - noteLiftCur) * (1 - Math.exp(-dt * 7.5));
+    if (Math.abs(wantLift - noteLiftCur) < 0.003 || (staticMobileMap && he > 0.85)) noteLiftCur = wantLift;
     const shiftPx = aspect < 1 ? Math.round(c.frame.h * noteLiftCur) : 0;
     const viewKey = `${c.frame.w}x${c.frame.h}:${shiftPx}`;
     if (viewKey !== lastViewKey) {
@@ -678,7 +681,10 @@ async function build() {
     const distScale = Math.max(1, dist / (51 * tall));
     const clearK = Math.max(he, ie * 0.85);
     const baseBlur = st[cur]?.focusZ != null ? 1.1 : 1.65;
-    c.post.o.maxBlur = baseBlur * (1 - he * 0.96) * (1 - ie * 0.65);
+    c.post.o.maxBlur = staticMobileMap ? 0 : baseBlur * (1 - he * 0.96) * (1 - ie * 0.65);
+    c.post.o.grain = staticMobileMap ? 0 : (c.post._baseGrain ??= c.post.o.grain);
+    c.post.o.edgeLine = staticMobileMap ? 0 : (c.post._baseEdge ??= c.post.o.edgeLine);
+    if (c.post.grade.uniforms.uAo) c.post.grade.uniforms.uAo.value.x = staticMobileMap ? 0 : (c.post._baseAo ??= c.post.grade.uniforms.uAo.value.x);
     if (c.post.grade.uniforms.uVignette) c.post.grade.uniforms.uVignette.value = 0.05 * (1 - he * 0.92);
     const hp = c.post.grade.uniforms.uHazeP.value;
     hp.set(
@@ -720,6 +726,7 @@ async function build() {
     const dts = dt * speedK;
     for (let j = timers.length - 1; j >= 0; j--) if (timers[j].t <= t) { const f = timers[j].fn; timers.splice(j, 1); f(); }
     for (let j = tweens.length - 1; j >= 0; j--) { const w = tweens[j]; w.u = Math.min(1, w.u + dts / w.dur); w.fn(w.u); if (w.u >= 1) tweens.splice(j, 1); }
+    if (smallDevice && mapMode) return;
     for (const S of st) for (const h of S.hinges) if (h.rock) h.pivot.rotation.z = Math.sin(t * Math.PI * 2 / h.rock.period) * h.rock.amp;
     for (const h of H.hinges) h.pivot.visible = h.p > 0.045;
     for (const h of H.hinges) {
@@ -1064,6 +1071,7 @@ function leave(i, dest) {
 function go(i, { dur = null, skipWarp = false, direct = false } = {}) {
   i = Math.max(0, Math.min(N - 1, i));
   mapMode = false;
+  setMapHideCur(false);
   UI.aerialBar(false);
   finale?.cancel?.(); finale = null;
   ambientFinale = false;
@@ -1225,7 +1233,7 @@ function makeAtlasPins() {
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(31, 15.5), mat);
     const baseY = 13.5 + (stIdx % 2) * 5.2;
     mesh.position.set(cx, baseY, cz - 5);
@@ -1245,7 +1253,7 @@ function makeAtlasPins() {
   pg.strokeStyle = '#fff5df'; pg.lineWidth = 3; pg.stroke();
   pg.fillStyle = '#fff5df'; pg.beginPath(); pg.arc(32, 24, 5, 0, Math.PI * 2); pg.fill();
   const pinTex = new THREE.CanvasTexture(pinCanvas); pinTex.colorSpace = THREE.SRGBColorSpace;
-  const pinMat = new THREE.MeshBasicMaterial({ map: pinTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const pinMat = new THREE.MeshBasicMaterial({ map: pinTex, transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
   const pinGeo = new THREE.PlaneGeometry(5.5, 8.2);
   const pinCoords = [[-22, -26], [30, -30], [92, -26], [184, -30], [276, -26], [340, -32], [-20, -88], [68, -86], [160, -88], [250, -86], [338, -90], [-18, -148], [116, -146], [218, -148], [336, -146]];
   const pins = pinCoords.map(([px, pz], idx) => {
@@ -1269,7 +1277,12 @@ function makeAtlasPins() {
     showAll(curStation = -1) {
       activeIdx = curStation;
       hoverIdx = -1;
-      for (const f of flags) { f.lit = true; f.anim = 0; f.delay = f.idx * 0.012; }
+      for (const f of flags) {
+        f.lit = true;
+        // On mobile aerial map, settle all 32 flags immediately into a crisp static layout (zero spring jitter!)
+        f.anim = smallDevice ? 1 : 0;
+        f.delay = smallDevice ? 0 : f.idx * 0.012;
+      }
     },
     reset() {
       hoverIdx = -1; activeIdx = -1;
@@ -1283,18 +1296,19 @@ function makeAtlasPins() {
       const q = H.camera.quaternion;
       const isPort = H.camera.aspect < 1;
       const baseScale = isPort ? 1.16 : 1.0;
+      const staticMobile = smallDevice && mapMode;
       for (const f of flags) {
         if (!f.lit) { f.mesh.visible = false; continue; }
         if (f.delay > 0) { f.delay = Math.max(0, f.delay - dt); f.mesh.visible = false; continue; }
         f.anim = Math.min(1, f.anim + dt / 0.36);
-        // Smooth elastic spring pop-up (0.2 -> 1.10 -> 1.0)
+        // Smooth elastic spring pop-up (static 1.0 on mobile aerial map)
         const u = f.anim;
-        const pop = u < 0.72
+        const pop = staticMobile ? 1.0 : (u < 0.72
           ? 0.2 + 0.90 * smoother(u / 0.72)
-          : 1.10 - 0.10 * smoother((u - 0.72) / 0.28);
+          : 1.10 - 0.10 * smoother((u - 0.72) / 0.28));
         const isHover = mapMode && f.idx === hoverIdx;
         const isActive = mapMode && f.idx === activeIdx;
-        const hoverBoost = isHover ? 1.16 : (isActive ? 1.05 + 0.05 * Math.sin(t * 4.2) : 1.0);
+        const hoverBoost = isHover ? 1.16 : (isActive ? (staticMobile ? 1.12 : 1.05 + 0.05 * Math.sin(t * 4.2)) : 1.0);
         const liftY = isHover ? 2.6 : (isActive ? 1.2 : 0);
         // Cleanly fade out flags directly behind the 3D Christmas Tree body & spire so zero ghostly labels bleed through the tree
         const treeDim = (!mapMode && f.inTreeZone) ? Math.max(0, 1 - climaxDark * 2.1) : (1 - climaxDark * 0.14);
@@ -1303,7 +1317,8 @@ function makeAtlasPins() {
         f.mat.opacity = op;
         f.mesh.renderOrder = isHover ? 12 : (isActive ? 8 : 6);
         f.mesh.scale.setScalar(baseScale * pop * hoverBoost);
-        f.mesh.position.y = (3 + (f.baseY - 3) * smoother(u)) * k + liftY + Math.sin(t * 2.1 + f.ph) * 0.45;
+        const bobY = staticMobile ? 0 : Math.sin(t * 2.1 + f.ph) * 0.45;
+        f.mesh.position.y = (3 + (f.baseY - 3) * smoother(u)) * k + liftY + bobY;
         f.mesh.quaternion.copy(q);
       }
       for (const p of pins) p.m.quaternion.copy(q);
@@ -1627,6 +1642,7 @@ function makeStarlightHeartClimax() {
 let finale = null;
 function runFinale(done) {
   mapMode = false;
+  setMapHideCur(false);
   UI.aerialBar(false);
   finale?.cancel?.();
   document.querySelector('#letter')?.classList.remove('on');
@@ -1710,6 +1726,19 @@ function begin(i = 0) {
   UI.onGlobeTap(dive);
   timers.push({ t: now() + 3.2, fn: dive, s: -1 });
 }
+let mapHidden = [];
+function setMapHideCur(hide) {
+  if (hide) {
+    setMapHideCur(false);
+    const list = [...st[cur].hinges, car?.L, car?.R].filter(Boolean);
+    for (const h of list) {
+      if (h.group.visible) { mapHidden.push(h); h.group.visible = false; }
+    }
+  } else if (mapHidden.length) {
+    for (const h of mapHidden) h.group.visible = true;
+    mapHidden = [];
+  }
+}
 function openAerialMap() {
   if (mapMode) return;
   finale?.cancel?.(); finale = null;
@@ -1722,17 +1751,26 @@ function openAerialMap() {
   UI.climaxTitle(false);
   UI.aerialBar(true, cur);
   heartClimax?.reset();
-  // On touch/mobile devices (iOS Safari), avoid force-uploading all 522 cutout textures into GPU VRAM simultaneously (prevents iOS Jetsam tab reload!)
-  overview(true, 1.35, !smallDevice);
-  trail.reveal(SI[N - 1]);
-  footprintTrail.reveal(SI[N - 1]);
+  // On touch/mobile devices (iOS Safari), render a rock-solid static aerial map: no 522-texture GPU spike, no z-fighting 3D ribbons, no jittering particles!
+  overview(true, smallDevice ? 0.95 : 1.35, !smallDevice);
   goldTrail.reset();
-  stationBeacons.forEach((sb, idx) => { sb.target = idx === cur ? 0.85 : 0; sb.ringT = idx === cur ? 0 : -1; });
+  if (smallDevice) {
+    setMapHideCur(true);
+    trail.reset();
+    footprintTrail.reset();
+    for (const w in weather) weather[w].l.group.visible = false;
+    stationBeacons.forEach((sb) => { sb.target = 0; sb.lit = 0; sb.ringT = -1; sb.halo.visible = sb.pillar.visible = sb.ring.visible = false; });
+  } else {
+    trail.reveal(SI[N - 1]);
+    footprintTrail.reveal(SI[N - 1]);
+    stationBeacons.forEach((sb, idx) => { sb.target = idx === cur ? 0.85 : 0; sb.ringT = idx === cur ? 0 : -1; });
+  }
   atlasFlags?.showAll(cur);
 }
 function closeAerialMap(targetIdx = cur) {
   if (!mapMode) return;
   mapMode = false;
+  setMapHideCur(false);
   UI.aerialBar(false);
   atlasFlags?.setHover(-1);
   if (H?.renderer?.domElement) H.renderer.domElement.style.cursor = '';
@@ -1741,6 +1779,9 @@ function closeAerialMap(targetIdx = cur) {
   footprintTrail.reset();
   if (targetIdx === cur) {
     UI.setHud(true);
+    const S = st[cur];
+    const glow = !S.noFill && (S.mood === 'night' || S.mood === 'dusk') && S.weather !== 'rain' && S.weather !== 'snow';
+    for (const w in weather) weather[w].l.group.visible = (w === S.weather || (w === 'glow' && glow));
     cam.direct = true; cam.i1 = cur; cam.yaw = 0; cam.pitch = 0;
     overview(false, 1.2);
   } else {
@@ -1754,6 +1795,7 @@ function overview(on, dur = 2.8, raiseAll = true) {
 }
 function replay() {
   mapMode = false;
+  setMapHideCur(false);
   UI.aerialBar(false);
   finale?.cancel?.(); finale = null;
   ambientFinale = false;
